@@ -4,13 +4,30 @@ vim.api.nvim_create_autocmd('LspAttach', {
     group = vim.api.nvim_create_augroup('my.lsp', {}),
     callback = function(args)
         local client = assert(vim.lsp.get_client_by_id(args.data.client_id))
+        local function map(lhs, picker, desc)
+            vim.keymap.set('n', lhs, function() require('telescope.builtin')[picker]() end,
+                { buffer = args.buf, desc = desc })
+        end
 
         if client:supports_method('textDocument/definition') then
-            vim.keymap.set('n', 'gd', vim.lsp.buf.definition, { buffer = args.buf })
+            map('gd', 'lsp_definitions', 'Definitions')
         end
 
         if client:supports_method('textDocument/implementation') then
-            vim.keymap.set('n', 'gi', vim.lsp.buf.implementation, { buffer = args.buf })
+            map('gi', 'lsp_implementations', 'Implementations')
+            map('gri', 'lsp_implementations', 'Implementations')
+        end
+
+        if client:supports_method('textDocument/references') then
+            map('grr', 'lsp_references', 'References')
+        end
+
+        if client:supports_method('textDocument/typeDefinition') then
+            map('grt', 'lsp_type_definitions', 'Type definitions')
+        end
+
+        if client:supports_method('textDocument/documentSymbol') then
+            map('gO', 'lsp_document_symbols', 'Document symbols')
         end
 
         if not client:supports_method('textDocument/willSaveWaitUntil')
@@ -28,7 +45,7 @@ vim.api.nvim_create_autocmd('LspAttach', {
 
 vim.keymap.set('n', '<Leader>f', vim.lsp.buf.format, { desc = 'Format buffer' })
 vim.keymap.set('n', 'g.', vim.lsp.buf.code_action, { desc = 'Code action' })
-vim.keymap.set('n', '<leader>k', vim.diagnostic.setqflist, { desc = 'Diagnostics list' })
+vim.keymap.set('n', '<leader>k', function() require('telescope.builtin').diagnostics() end, { desc = 'Diagnostics list' })
 vim.keymap.set('n', '<leader>m', function()
     vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled({ bufnr = 0 }), { bufnr = 0 })
 end, { desc = 'Toggle LSP Inlay Hints' })

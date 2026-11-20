@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# window-picker — fuzzel-based switcher for every open niri window.
+# Selecting a window focuses it, switching workspace/output if necessary.
+set -euo pipefail
+
+if [[ -z "${NIRI_SOCKET:-}" ]]; then
+    echo "window-picker: not running inside niri (NIRI_SOCKET unset)" >&2
+    exit 1
+fi
+
+windows=$(niri msg --json windows)
+workspaces=$(niri msg --json workspaces)
+
+# One row per window: "<id>\t<app_id> — <title>  ·  <output>:<workspace>",
+# most recently focused first.
+mapfile -t rows < <(
+    jq -r --argjson ws "$workspaces" '
+        ($ws | map({key: (.id | tostring), value: "\(.output):\(.name // (.idx | tostring))"}) | from_entries) as $wsinfo
+        | sort_by([-(.focus_timestamp.secs // 0), .app_id, .id])[]
+        | "\(.id)\t\(.app_id // "?") — \(.title // "" | gsub("[\\t\\n\\r]+"; " "))  ·  \($wsinfo[.workspace_id | tostring] // "?")"
+    ' <<<"$windows"
+)
+
+if (( ${#rows[@]} == 0 )); then
+    notify-send -a window-picker "No open windows"
+    exit 0
+fi
+
+# fuzzel only sees the human-readable column; --index maps the selection back.
+if ! choice=$(
+    for row in "${rows[@]}"; do printf '%s\n' "${row#*$'\t'}"; done |
+        fuzzel --dmenu --index --prompt "window> " --placeholder "search windows" "$@"
+); then
+    exit 0 # cancelled with Escape
+fi
+
+[[ $choice =~ ^[0-9]+$ ]] || exit 1
+niri msg action focus-window --id "${rows[$choice]%%$'\t'*}"

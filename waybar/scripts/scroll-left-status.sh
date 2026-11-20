@@ -1,52 +1,105 @@
 #!/usr/bin/env bash
 
-print_status() {
-    local window media
+empty_marker="__WAYBAR_LEFT_STATUS_EMPTY__"
+
+print_window() {
+    local window
 
     window=$(niri msg --json focused-window 2>/dev/null |
         jq -r 'if . then "\(.app_id) | \(.title)" else empty end')
-    media=$(playerctl metadata --format 'Now {{status}} - {{title}} - {{artist}}' 2>/dev/null)
-
-    if [[ -n $window && -n $media ]]; then
-        printf '%s | %s\n' "$window" "$media"
-    elif [[ -n $window ]]; then
-        printf '%s\n' "$window"
-    elif [[ -n $media ]]; then
-        printf '%s\n' "$media"
-    else
-        printf '%s\n' "__WAYBAR_LEFT_STATUS_EMPTY__"
-    fi
+    printf '%s\n' "${window:-$empty_marker}"
 }
 
-format_status() {
+print_media() {
+    local media
+
+    media=$(playerctl metadata --format 'Now {{status}} - {{title}} - {{artist}}' 2>/dev/null)
+    printf '%s\n' "${media:-$empty_marker}"
+}
+
+emit_status() {
+    local window=$1
+    local media=$2
     local text class
 
-    while IFS= read -r text; do
-        if [[ $text == "__WAYBAR_LEFT_STATUS_EMPTY__" ]]; then
-            text=
-            class=inactive
-        else
-            class=active
-        fi
-        jq --compact-output --null-input \
-            --arg text "$text" --arg class "$class" \
-            '{text: $text, class: $class}'
-    done
+    [[ $window == "$empty_marker" ]] && window=
+    [[ $media == "$empty_marker" ]] && media=
+
+    if [[ -n $window && -n $media ]]; then
+        text="$window | $media"
+    elif [[ -n $window ]]; then
+        text=$window
+    else
+        text=$media
+    fi
+
+    if [[ -n $text ]]; then
+        class=active
+    else
+        class=inactive
+    fi
+
+    jq --compact-output --null-input \
+        --arg text "$text" --arg class "$class" \
+        '{text: $text, class: $class}'
 }
 
 case ${1-} in
-    --print)
-        print_status
+    --print-window)
+        print_window
         exit
         ;;
-    --format)
-        format_status
+    --print-media)
+        print_media
         exit
         ;;
 esac
 
 script_path=$(readlink -f -- "$0")
-printf -v status_command '%q --print' "$script_path"
+printf -v window_command '%q --print-window' "$script_path"
+printf -v media_command '%q --print-media' "$script_path"
 
-zscroll -l 80 -d 0.25 -u true -U 0.2 -e true "$status_command" |
-    "$script_path" --format
+exec {window_fd}< <(
+    zscroll -l 40 -d 0.25 -u true -U 0.2 -e true "$window_command"
+)
+window_pid=$!
+exec {media_fd}< <(
+    zscroll -l 40 -d 0.25 -u true -U 0.2 -e true "$media_command"
+)
+media_pid=$!
+
+cleanup() {
+    trap - EXIT
+    kill "$window_pid" "$media_pid" 2>/dev/null
+    wait "$window_pid" "$media_pid" 2>/dev/null
+    exec {window_fd}<&-
+    exec {media_fd}<&-
+}
+
+trap cleanup EXIT
+trap 'exit 0' HUP INT TERM
+
+window=$empty_marker
+media=$empty_marker
+window_seen=false
+media_seen=false
+
+while kill -0 "$window_pid" 2>/dev/null &&
+    kill -0 "$media_pid" 2>/dev/null; do
+    changed=false
+
+    if IFS= read -r -t 0.05 -u "$window_fd" text; then
+        window=$text
+        window_seen=true
+        changed=true
+    fi
+    if IFS= read -r -t 0.05 -u "$media_fd" text; then
+        media=$text
+        media_seen=true
+        changed=true
+    fi
+
+    if [[ $changed == true && $window_seen == true && $media_seen == true ]]; then
+        emit_status "$window" "$media"
+    fi
+done

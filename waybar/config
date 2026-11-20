@@ -9,6 +9,7 @@
         "custom/left-status": {
             "exec": "~/.config/waybar/scripts/scroll-left-status.sh",
             "return-type": "json",
+            "escape": true,
             "on-click": "playerctl play-pause",
             "tooltip": false
         },
