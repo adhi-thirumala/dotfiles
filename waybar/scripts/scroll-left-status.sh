@@ -13,7 +13,9 @@ print_window() {
 print_media() {
     local media
 
-    media=$(playerctl metadata --format 'Now {{status}} - {{title}} - {{artist}}' 2>/dev/null)
+    # Fed by a single long-lived `playerctl --follow` below; polling playerctl
+    # here opened a new D-Bus connection 4x/s and flooded the session bus.
+    [[ -r ${2-} ]] && media=$(<"$2")
     printf '%s\n' "${media:-$empty_marker}"
 }
 
@@ -50,14 +52,28 @@ case ${1-} in
         exit
         ;;
     --print-media)
-        print_media
+        print_media "$@"
         exit
         ;;
 esac
 
 script_path=$(readlink -f -- "$0")
+media_file=${XDG_RUNTIME_DIR:-/tmp}/waybar-left-status-media.$$
+: >"$media_file"
 printf -v window_command '%q --print-window' "$script_path"
-printf -v media_command '%q --print-media' "$script_path"
+printf -v media_command '%q --print-media %q' "$script_path" "$media_file"
+
+(
+    while :; do
+        playerctl --follow metadata --format 'Now {{status}} - {{title}} - {{artist}}' 2>/dev/null |
+            while IFS= read -r line; do
+                printf '%s\n' "$line" >"$media_file.tmp" && mv -f "$media_file.tmp" "$media_file"
+            done
+        : >"$media_file"
+        sleep 2
+    done
+) &
+follow_pid=$!
 
 exec {window_fd}< <(
     zscroll -l 40 -d 0.25 -u true -U 0.2 -e true "$window_command"
@@ -70,10 +86,12 @@ media_pid=$!
 
 cleanup() {
     trap - EXIT
-    kill "$window_pid" "$media_pid" 2>/dev/null
-    wait "$window_pid" "$media_pid" 2>/dev/null
+    pkill -P "$follow_pid" 2>/dev/null
+    kill "$window_pid" "$media_pid" "$follow_pid" 2>/dev/null
+    wait "$window_pid" "$media_pid" "$follow_pid" 2>/dev/null
     exec {window_fd}<&-
     exec {media_fd}<&-
+    rm -f -- "$media_file" "$media_file.tmp"
 }
 
 trap cleanup EXIT

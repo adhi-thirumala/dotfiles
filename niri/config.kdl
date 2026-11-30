@@ -7,3 +7,5 @@
 // Original monolithic config is kept as config.kdl.bak.<timestamp>.
 include "common.kdl"
 include "mode.kdl"
+
+spawn-at-startup "/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1"

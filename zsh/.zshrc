@@ -322,6 +322,7 @@ alias iws="iwctl station wlan0 scan on"
 alias iwg="iwctl station wlan0 get-networks"
 alias iwd="iwctl station wlan0 disconnect"
 alias cac="cloudflared access curl"
+alias p1="ping 1.1.1.1"
 # Cache `direnv hook zsh`; regenerated when the direnv binary changes.
 () {
   local f=${XDG_CACHE_HOME:-$HOME/.cache}/zsh/direnv-hook.zsh
@@ -348,3 +349,7 @@ if (( $+functions[_zst_mark] )); then
 fi
 export GPG_TTY=$(tty)
 
+
+
+# Added by Antigravity CLI installer
+export PATH="/home/adhi/.local/bin:$PATH"
