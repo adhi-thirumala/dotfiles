@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Toggle captive-portal DNS mode on a Wi-Fi link.
+#
+# Normal: resolved.conf.d sets Domains=~. globally with strict DNSOverTLS, so
+# the DHCP-provided DNS server on the link is never queried.
+# Portal: the link gets plain DNS and its own ~. route, so the portal's DNS
+# server answers and the login page resolves.
+set -euo pipefail
+
+iface="${PORTAL_IFACE:-wlan0}"
+portal_url="http://neverssl.com"
+
+is_on() {
+    resolvectl domain "$iface" | grep -q '~\.'
+}
+
+turn_on() {
+    sudo resolvectl dnsovertls "$iface" no
+    sudo resolvectl domain "$iface" '~.'
+    resolvectl flush-caches
+    echo "Portal mode ON for $iface: DNS on this link is unencrypted."
+    echo "Log in, then run: portal-dns off"
+    notify-send -u critical "Portal DNS mode ON" "DNS on $iface is unencrypted until 'portal-dns off'." || true
+    xdg-open "$portal_url" >/dev/null 2>&1 &
+}
+
+turn_off() {
+    sudo resolvectl domain "$iface" ''
+    sudo resolvectl dnsovertls "$iface" yes
+    resolvectl flush-caches
+    echo "Portal mode OFF for $iface: strict DNS-over-TLS restored."
+    notify-send "Portal DNS mode OFF" "Strict DNS-over-TLS restored on $iface." || true
+}
+
+case "${1:-toggle}" in
+    on) turn_on ;;
+    off) turn_off ;;
+    toggle) if is_on; then turn_off; else turn_on; fi ;;
+    status)
+        if is_on; then echo "on ($iface: plain DNS)"; else echo "off ($iface: strict DoT)"; fi
+        ;;
+    *) echo "usage: portal-dns [on|off|toggle|status]  (PORTAL_IFACE=$iface)"; exit 1 ;;
+esac

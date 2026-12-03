@@ -1,4 +1,6 @@
-[[ -o interactive && -r ~/.zsh/startup-trace.zsh ]] && source ~/.zsh/startup-trace.zsh  # TEMP startup trace
+# zsh reads only this file from $HOME; everything else lives in ~/.config/zsh.
+export ZDOTDIR=${XDG_CONFIG_HOME:-$HOME/.config}/zsh
+[[ -o interactive && -r $ZDOTDIR/startup-trace.zsh ]] && source $ZDOTDIR/startup-trace.zsh  # TEMP startup trace
 . "$HOME/.cargo/env"
 export GTK_THEME=Adwaita:dark
 export GTK2_RC_FILES="/usr/share/themes/Adwaita-Dark/gtk-2.0/gtkrc"

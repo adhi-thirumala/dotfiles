@@ -24,7 +24,7 @@
   emulate -L zsh -o extended_glob
 
   # Unset all configuration options. This allows you to apply configuration changes without
-  # restarting zsh. Edit ~/.p10k.zsh and type `source ~/.p10k.zsh`.
+  # restarting zsh. Edit $ZDOTDIR/.p10k.zsh and type `source $ZDOTDIR/.p10k.zsh`.
   unset -m '(POWERLEVEL9K_*|DEFAULT_USER)~POWERLEVEL9K_GITSTATUS_DIR'
 
   # Zsh >= 5.1 is required.
@@ -59,6 +59,7 @@
     nodenv                  # node.js version from nodenv (https://github.com/nodenv/nodenv)
     nvm                     # node.js version from nvm (https://github.com/nvm-sh/nvm)
     nodeenv                 # node.js environment (https://github.com/ekalinin/nodeenv)
+    langver               # node/go/python/java/php/ruby version in projects; async + cached ($ZDOTDIR/p10k-langver.zsh)
     # node_version          # disabled: runs `node --version` synchronously before the prompt accepts input
     # go_version            # disabled: runs `go version`/`go env` synchronously before the prompt accepts input
     rust_version          # rustc version (https://www.rust-lang.org)
@@ -80,9 +81,11 @@
     kubecontext             # current kubernetes context (https://kubernetes.io/)
     terraform               # terraform workspace (https://www.terraform.io)
     # terraform_version     # disabled: runs `terraform version` (may phone home to checkpoint.hashicorp.com) synchronously before the prompt accepts input
-    aws                     # aws profile (https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-profiles.html)
+    cloud_aws               # aws profile + region, default profile too ($ZDOTDIR/p10k-cloud.zsh)
     aws_eb_env              # aws elastic beanstalk environment (https://aws.amazon.com/elasticbeanstalk/)
     azure                   # azure account name (https://docs.microsoft.com/en-us/cli/azure)
+    cloud_gcp               # gcloud project, read from its config files ($ZDOTDIR/p10k-cloud.zsh)
+    cloud_cf                # cloudflare account ($ZDOTDIR/p10k-cloud.zsh)
     # gcloud                # disabled: its prefetch runs `gcloud config configurations describe` (~1.3s Python) synchronously in precmd, blocking input in new shells
     google_app_cred         # google application credentials (https://cloud.google.com/docs/authentication/production)
     toolbox                 # toolbox name (https://github.com/containers/toolbox)
