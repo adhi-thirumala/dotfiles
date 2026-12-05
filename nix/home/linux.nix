@@ -9,8 +9,8 @@
   targets.genericLinux.enable = true;
 
   xdg.systemDirs.data = [
-    "/var/lib/flatpak/exports/share",
-    "${config.xdg.dataHome}/flatpak/exports/share",
+    "/var/lib/flatpak/exports/share"
+    "${config.xdg.dataHome}/flatpak/exports/share"
   ];
 
   # Make the fonts installed here visible to the distro's apps too.
