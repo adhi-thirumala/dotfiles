@@ -8,6 +8,11 @@
   # one-time `sudo .../non-nixos-gpu-setup` command if the host isn't set up.
   targets.genericLinux.enable = true;
 
+  xdg.systemDirs.data = [
+    "/var/lib/flatpak/exports/share",
+    "${config.xdg.dataHome}/flatpak/exports/share",
+  ];
+
   # Make the fonts installed here visible to the distro's apps too.
   fonts.fontconfig.enable = true;
 
@@ -26,6 +31,7 @@
     "${config.xdg.dataHome}/gem/ruby/3.4.0/bin"
     "$HOME/cerebras/cs_sdk"
   ];
+
 
   adhi.zsh.platformInit = ''
     source $ZCFG/linux.zsh
