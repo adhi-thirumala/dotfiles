@@ -1,23 +1,31 @@
 # Shell basics previously provided by oh-my-zsh's lib/*.zsh, without the
 # framework: same options, completion styles, key bindings and aliases, but
 # no update check, compaudit, compdump metadata pass, or startup forks.
+# Sourced from the Home Manager-generated .zshrc (nix/home/zsh.nix), which
+# sets LS_COLORS (build-time dircolors) and fpath before this runs.
 
 ZSH_CACHE_DIR=${XDG_CACHE_HOME:-$HOME/.cache}/zsh
 [[ -d $ZSH_CACHE_DIR ]] || mkdir -p $ZSH_CACHE_DIR
 
 # --- completion system ------------------------------------------------------
-# Full compinit (rescans fpath) only when an fpath dir changed since the dump
-# was written, e.g. a package added a completion; otherwise trust the dump.
+# Full compinit (rescans fpath) only when fpath changed since the dump was
+# written; otherwise trust the dump. "Changed" = a dir resolves to a different
+# path (a home-manager switch swaps /nix/store paths, whose mtimes are all 1)
+# or a mutable dir is newer than the dump (a distro package added a file).
 autoload -Uz compinit
 () {
-  local dump=$ZSH_CACHE_DIR/zcompdump-$ZSH_VERSION d
-  if [[ -s $dump ]]; then
+  local dump=$ZSH_CACHE_DIR/zcompdump-$ZSH_VERSION d key=
+  for d in $fpath; do
+    [[ -d $d ]] && key+=${d:A}:
+  done
+  if [[ -s $dump && -r $dump.fpath && "$(<$dump.fpath)" == $key ]]; then
     for d in $fpath; do
       [[ $d -nt $dump ]] && { compinit -i -d $dump; touch $dump; break }
     done
     (( $+functions[compdef] )) || compinit -C -d $dump
   else
     compinit -i -d $dump
+    print -r -- $key >| $dump.fpath
   fi
   [[ $dump.zwc -nt $dump ]] || zcompile -R -- $dump 2>/dev/null
 }
@@ -48,22 +56,11 @@ zstyle ':completion:*:*:*:users' ignored-patterns \
         usbmux uucp vcsa wwwrun xfs '_*'
 zstyle '*' single-ignored show
 
-# LS_COLORS from `dircolors -b`, cached until dircolors itself changes.
-if [[ -z $LS_COLORS ]] && (( $+commands[dircolors] )); then
-  () {
-    local f=$ZSH_CACHE_DIR/dircolors.zsh
-    [[ -s $f && $f -nt $commands[dircolors] ]] || dircolors -b >| $f
-    source $f
-  }
-fi
 [[ -z $LS_COLORS ]] || zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
 
 # --- history ----------------------------------------------------------------
-HISTFILE=${HISTFILE:-$HOME/.zsh_history}
-(( HISTSIZE >= 50000 )) || HISTSIZE=50000
-(( SAVEHIST >= 10000 )) || SAVEHIST=10000
-setopt extended_history hist_expire_dups_first hist_ignore_dups \
-       hist_ignore_space hist_verify share_history
+# HISTFILE/HISTSIZE and the dedup/share options come from programs.zsh.history.
+setopt hist_verify
 alias history='fc -l 1'
 
 # --- directories ------------------------------------------------------------

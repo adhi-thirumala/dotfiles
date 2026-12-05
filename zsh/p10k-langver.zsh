@@ -93,12 +93,16 @@ function _lv_fetch {  # lang key
 function _lv_done {  # fd (zle -F widget); called whenever the fd is readable
   emulate -L zsh
   local fd=$1 chunk k
+  local -i rc
   # Take only what's available so a slow tool can never stall typing;
-  # finish on EOF.
-  while sysread -i $fd -s 4096 -t 0 chunk; do
+  # finish on EOF (5) or error; 4 = nothing available yet, keep watching.
+  while true; do
+    sysread -i $fd -s 4096 -t 0 chunk
+    rc=$?
+    (( rc == 0 )) || break
     _lv_fd_out[$fd]+=$chunk
   done
-  (( $? == 5 )) || return 0
+  (( rc == 4 )) && return 0
   local lang=$_lv_fd_lang[$fd] key=$_lv_fd_key[$fd] out=$_lv_fd_out[$fd]
   zle -F $fd
   exec {fd}<&-

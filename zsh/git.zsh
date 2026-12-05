@@ -73,7 +73,7 @@ function gbcopy() {
   branch="$(git_current_branch)" || return
   [[ -n "$branch" ]] || return 1
 
-  print -rn -- "$branch" | wl-copy
+  print -rn -- "$branch" | clipcopy
 }
 
 function grename() {

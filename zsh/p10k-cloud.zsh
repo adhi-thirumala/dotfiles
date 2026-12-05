@@ -6,18 +6,16 @@
 #   cloud_aws  profile + region   AWS_PROFILE & co. (default: "default"), AWS_REGION, ~/.aws/config
 #   cloud_gcp  project            CLOUDSDK_CORE_PROJECT, else the active gcloud configuration
 #   cloud_cf   account            CLOUDFLARE_ACCOUNT_ID, else account_id from wrangler.toml/json(c)
-#                                 in $PWD or a parent; named via cf_account_labels below
+#                                 in $PWD or a parent; named via cf_account_labels
 #
 # Like the stock segments, each is shown only while typing a matching command;
 # override POWERLEVEL9K_CLOUD_*_SHOW_ON_COMMAND (unset = always show).
 
 # Cloudflare account id -> label. There's no offline way to get the name, and
 # the prompt shouldn't call the API. Unknown ids show their first 8 characters.
-typeset -gA cf_account_labels=(
-  b8a6047310bbd4b0a0e5374e91089308 personal
-  b17b3669e6fa6f853f6bb063082e95a8 acm-uiuc
-  d236b76dd344e9e40f824825882c003f agent-fan-club
-)
+# Fill it from an untracked file ($ZDOTDIR/local.zsh), not this public repo:
+#   cf_account_labels[<32-hex account id>]=personal
+typeset -gA cf_account_labels
 
 (( ${+POWERLEVEL9K_CLOUD_AWS_SHOW_ON_COMMAND} )) ||
   typeset -g POWERLEVEL9K_CLOUD_AWS_SHOW_ON_COMMAND='aws|awless|cdk|sam|terraform|pulumi|terragrunt'
