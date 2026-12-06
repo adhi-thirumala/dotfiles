@@ -28,6 +28,7 @@
       homeConfigurations = {
         "adhi@linux" = mkHome "x86_64-linux" [ ./nix/home/linux.nix ];
         "adhi@mac" = mkHome "aarch64-darwin" [ ./nix/home/darwin.nix ];
+        "adhi@adhiframework13" = mkHome "x86_64-linux" [ ./nix/home/linux.nix ];
       };
     };
 }
