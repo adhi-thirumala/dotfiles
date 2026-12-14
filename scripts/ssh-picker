@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# ssh-picker — fuzzel menu of the hosts in ~/.ssh/config; opens the pick with `kitten ssh` in kitty.
+# Bound to Win+S in niri. Wildcard patterns (Host *, Host *.foo) are skipped.
+set -euo pipefail
+
+config="$HOME/.ssh/config"
+
+# One row per alias: "<alias>\t<alias>  ·  <user@>hostname<:port>", in file order.
+# Keywords are case-insensitive in ssh_config ("Host", "HOST", "user", ...).
+mapfile -t rows < <(
+    awk '
+        function flush(   i, dest) {
+            if (n == 0) return
+            dest = (user != "" ? user "@" : "") (hn != "" ? hn : "")
+            if (port != "") dest = dest ":" port
+            for (i = 1; i <= n; i++)
+                printf "%s\t%s%s\n", a[i], a[i], (dest != "" ? "  ·  " dest : "")
+            n = 0
+        }
+        {
+            key = tolower($1)
+            if (key == "host" || key == "match") {
+                flush(); user = hn = port = ""
+                if (key == "match") next
+                for (i = 2; i <= NF; i++)
+                    if ($i !~ /[*?!]/) a[++n] = $i
+            } else if (key == "hostname") hn = $2
+            else if (key == "user") user = $2
+            else if (key == "port") port = $2
+        }
+        END { flush() }
+    ' "$config"
+)
+
+if (( ${#rows[@]} == 0 )); then
+    notify-send -a ssh-picker "No hosts in $config"
+    exit 0
+fi
+
+# Minimal fontconfig only for fuzzel (see fuzzel.ini); kitty must not inherit it.
+if ! choice=$(
+    printf '%s\n' "${rows[@]#*$'\t'}" |
+        FONTCONFIG_FILE="$HOME/.config/fuzzel/fonts.conf" \
+            fuzzel --dmenu --index --prompt "ssh> " --placeholder "search hosts" "$@"
+); then
+    exit 0 # cancelled with Escape
+fi
+
+[[ $choice =~ ^[0-9]+$ ]] || exit 1
+host=${rows[$choice]%%$'\t'*}
+# kitten ssh: still reads ~/.ssh/config, plus copies terminfo/shell integration to the host.
+exec kitty --single-instance --title "ssh $host" kitten ssh "$host"

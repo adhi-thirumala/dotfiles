@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 # window-picker — fuzzel-based switcher for every open niri window.
 # Selecting a window focuses it, switching workspace/output if necessary.
+#
+# Startup-latency notes:
+# - Talks to the niri IPC socket directly via nc (~6ms) instead of `niri msg`
+#   (~25ms per call: the niri binary is large).
+# - Runs fuzzel with a minimal fontconfig; the full system font set costs ~350ms.
 set -euo pipefail
 
 if [[ -z "${NIRI_SOCKET:-}" ]]; then
@@ -8,17 +13,17 @@ if [[ -z "${NIRI_SOCKET:-}" ]]; then
     exit 1
 fi
 
-windows=$(niri msg --json windows)
-workspaces=$(niri msg --json workspaces)
-
+# One connection, two requests; niri answers one JSON line per request.
 # One row per window: "<id>\t<app_id> — <title>  ·  <output>:<workspace>",
 # most recently focused first.
 mapfile -t rows < <(
-    jq -r --argjson ws "$workspaces" '
-        ($ws | map({key: (.id | tostring), value: "\(.output):\(.name // (.idx | tostring))"}) | from_entries) as $wsinfo
+    printf '"Windows"\n"Workspaces"\n' | nc -U -N "$NIRI_SOCKET" | jq -rn '
+        input.Ok.Windows as $windows
+        | (input.Ok.Workspaces | map({key: (.id | tostring), value: "\(.output):\(.name // (.idx | tostring))"}) | from_entries) as $wsinfo
+        | $windows
         | sort_by([-(.focus_timestamp.secs // 0), .app_id, .id])[]
         | "\(.id)\t\(.app_id // "?") — \(.title // "" | gsub("[\\t\\n\\r]+"; " "))  ·  \($wsinfo[.workspace_id | tostring] // "?")"
-    ' <<<"$windows"
+    '
 )
 
 if (( ${#rows[@]} == 0 )); then
@@ -28,11 +33,13 @@ fi
 
 # fuzzel only sees the human-readable column; --index maps the selection back.
 if ! choice=$(
-    for row in "${rows[@]}"; do printf '%s\n' "${row#*$'\t'}"; done |
-        fuzzel --dmenu --index --prompt "window> " --placeholder "search windows" "$@"
+    printf '%s\n' "${rows[@]#*$'\t'}" |
+        FONTCONFIG_FILE="$HOME/.config/fuzzel/fonts.conf" \
+            fuzzel --dmenu --index --prompt "window> " --placeholder "search windows" "$@"
 ); then
     exit 0 # cancelled with Escape
 fi
 
 [[ $choice =~ ^[0-9]+$ ]] || exit 1
-niri msg action focus-window --id "${rows[$choice]%%$'\t'*}"
+printf '{"Action":{"FocusWindow":{"id":%s}}}\n' "${rows[$choice]%%$'\t'*}" |
+    nc -U -N "$NIRI_SOCKET" >/dev/null
